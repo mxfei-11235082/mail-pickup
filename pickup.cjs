@@ -84247,15 +84247,21 @@ var wrapper_default = import_websocket.default;
 
 // server/src/mail-extract.ts
 function lines(html) {
-  return html.replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, " ").replace(/<br\b[^>]*>|<\/(?:p|div|td|tr|li|table|h[1-6])\s*>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&quot;|&#34;/gi, '"').replace(/&#39;|&apos;/gi, "'");
+  return html.replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, " ").replace(/<br\b[^>]*>|<\/(?:p|div|td|tr|li|table|h[1-6])\s*>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&shy;|&zwnj;|&zwj;/gi, "").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&quot;/gi, '"').replace(/&apos;/gi, "'").replace(/&#(\d{1,7});|&#x([0-9a-f]{1,6});/gi, (match2, dec, hex) => {
+    const code = dec ? Number(dec) : parseInt(hex, 16);
+    return code > 0 && code <= 1114111 ? String.fromCodePoint(code) : match2;
+  }).replace(/&amp;/gi, "&");
+}
+function plainText(value) {
+  return lines(value).replace(/[­͏؜ᅟᅠ឴឵᠎​-‏‪-‮⁠-⁯ㅤ﻿ﾠ]/g, "").replace(/[  -   　]/g, " ");
 }
 function visibleText(html) {
-  return lines(html).replace(/\s+/g, " ").trim();
+  return plainText(html).replace(/\s+/g, " ").trim();
 }
 function bodyText(text, html, max) {
   const tidy = (value) => value.replace(/[ \t\r\f\v]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-  const plain = tidy(text);
-  const rendered = tidy(lines(html));
+  const plain = tidy(plainText(text.replace(/</g, "&lt;")));
+  const rendered = tidy(plainText(html));
   return (rendered.length > plain.length ? rendered : plain).slice(0, max);
 }
 var CODE_LABEL = "(?:verification\\s+code|security\\s+code|login\\s+code|one[-\\s]?time\\s+(?:code|password|passcode)|passcode|otp|pin|code|\u9A8C\u8BC1\u7801|\u9A57\u8B49\u78BC|\u6821\u9A8C\u7801|\u6821\u9A57\u78BC|\u52A8\u6001\u7801|\u52D5\u614B\u78BC|\u786E\u8BA4\u7801|\u78BA\u8A8D\u78BC|\u5B89\u5168\u7801|\u5B89\u5168\u78BC)";
