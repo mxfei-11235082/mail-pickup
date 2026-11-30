@@ -84562,8 +84562,11 @@ function limitHtml(messages) {
     return { ...item, html };
   });
 }
+var T0 = Date.now();
+var tick = (label) => console.log(`T ${label} ${Date.now() - T0} up ${Math.round(process.uptime() * 1e3)}`);
 async function fetchImapMailbox(account, host) {
   const { token: token2, refreshToken } = await accessToken(account);
+  tick("token");
   const client = new ImapFlow({
     host,
     port: 993,
@@ -84577,6 +84580,7 @@ async function fetchImapMailbox(account, host) {
   client.on("error", () => void 0);
   try {
     await client.connect();
+    tick("connect");
     const folders = (await client.list()).flatMap((box) => {
       if (box.specialUse === "\\Inbox" || /^inbox$/i.test(box.path)) return [{ path: box.path, folder: "inbox" }];
       if (box.specialUse === "\\Junk" || /^(junk|junk email|(?:\[gmail\]\/)?spam)$/i.test(box.path)) return [{ path: box.path, folder: "junk" }];
@@ -84584,10 +84588,13 @@ async function fetchImapMailbox(account, host) {
     });
     let scanned = 0;
     const messages = [];
+    tick("list");
     for (const { path: path2, folder } of folders) {
       const found = await readFolder(client, path2);
+      tick(`fetch-${folder}-${found.length}-${found.reduce((n, m) => n + (m.source?.length ?? 0), 0)}`);
       scanned += found.length;
       for (const message of found) messages.push(await toItem(message, folder));
+      tick(`parse-${folder}`);
     }
     messages.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
     return { scanned, messages: limitHtml(messages), refreshToken };
@@ -84965,7 +84972,9 @@ async function main() {
   const base = process.env.PICKUP_URL;
   const request = process.env.PICKUP_REQUEST;
   const bootstrap = process.env.PICKUP_MODE === "bootstrap";
+  tick("boot");
   const token2 = await identity(base);
+  tick("oidc");
   const call = (action, body) => fetch(`${base}/${encodeURIComponent(request)}/${action}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token2}`, "Content-Type": "application/json" },
@@ -84982,10 +84991,12 @@ async function main() {
     return;
   }
   const account = await response.json();
+  tick("start");
   for (const value of [account.email, account.clientId, account.clientSecret, account.refreshToken, account.password, account.twoFactor]) if (value) console.log(`::add-mask::${value}`);
   const result = await (bootstrap ? fetchGmailBrowser(account) : fetchMailbox(account)).catch((error2) => ({ error: error2 instanceof AuthError ? error2.message === "unverified" ? "unverified" : "auth" : "unreachable" }));
   if (result.refreshToken) console.log(`::add-mask::${result.refreshToken}`);
   const reported = await call(bootstrap ? "bootstrap-report" : "report", bootstrap ? { error: result.error, refreshToken: result.refreshToken } : result);
+  tick(`report-${JSON.stringify(result).length}`);
   console.log(reported.ok ? "\u5B8C\u6210" : `\u4EA4\u56DE\u7ED3\u679C\u5931\u8D25\uFF1AHTTP ${reported.status}`);
 }
 var entry = process.argv[1] ? import_node_path.default.resolve(process.argv[1]) : "";
