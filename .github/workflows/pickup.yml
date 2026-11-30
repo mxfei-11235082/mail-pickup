@@ -18,8 +18,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
-      - run: node pickup.cjs
+      # 只要 pickup.cjs 一个文件：直接按这次运行的提交下载，比 actions/checkout 少 3–5 秒（还省掉 Set up job 下载 action）。
+      - run: |
+          curl -fsSL --retry 3 -H "Authorization: Bearer $TOKEN" -o pickup.cjs "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/pickup.cjs"
+          node pickup.cjs
         env:
+          TOKEN: ${{ github.token }}
           PICKUP_REQUEST: ${{ inputs.request }}
           PICKUP_URL: ${{ secrets.PICKUP_URL }}
