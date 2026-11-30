@@ -1,0 +1,18 @@
+name: probe
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ${{ inputs.label }}
+    timeout-minutes: 2
+    steps:
+      - run: |
+          node -v
+          curl --version | head -1
+          nproc
